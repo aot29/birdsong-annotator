@@ -1,0 +1,24 @@
+from django.shortcuts import get_object_or_404, redirect, render
+
+from .forms import RecordingForm
+from .models import Recording
+
+
+def index(request):
+    return render(request, "annotator/index.html")
+
+
+def upload(request):
+    if request.method == "POST":
+        form = RecordingForm(request.POST, request.FILES)
+        if form.is_valid():
+            recording = form.save()
+            return redirect("annotator:recording_detail", pk=recording.pk)
+    else:
+        form = RecordingForm()
+    return render(request, "annotator/upload.html", {"form": form})
+
+
+def recording_detail(request, pk):
+    recording = get_object_or_404(Recording, pk=pk)
+    return render(request, "annotator/recording_detail.html", {"recording": recording})

@@ -1,0 +1,59 @@
+import shutil
+import tempfile
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from .models import Recording
+
+TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="birdsong-test-media-")
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class UploadViewTests(TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        shutil.rmtree(TEST_MEDIA_ROOT, ignore_errors=True)
+
+    def _upload(self, name, content=b"RIFF fake audio data"):
+        return self.client.post(
+            reverse("annotator:upload"),
+            {"file": SimpleUploadedFile(name, content, content_type="audio/wav")},
+        )
+
+    def test_get_upload_page(self):
+        response = self.client.get(reverse("annotator:upload"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'enctype="multipart/form-data"')
+
+    def test_upload_allowed_extensions(self):
+        for name in ("a.wav", "b.flac", "c.mp3", "d.ogg"):
+            with self.subTest(name=name):
+                response = self._upload(name)
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(
+                    Recording.objects.filter(original_name=name).exists()
+                )
+
+    def test_upload_rejects_disallowed_extension(self):
+        response = self._upload("notes.txt", b"hello")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Unsupported file type")
+        self.assertFalse(Recording.objects.exists())
+
+    def test_upload_without_file(self):
+        response = self.client.post(reverse("annotator:upload"), {})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Recording.objects.exists())
+
+    def test_recording_detail_page(self):
+        self._upload("song.wav")
+        recording = Recording.objects.get(original_name="song.wav")
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[recording.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<audio")
+        self.assertContains(response, recording.file.url)
