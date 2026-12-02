@@ -1,8 +1,12 @@
 {%extends "base.html" %}
 {% block content %}
-    <h1>{{ recording.original_name }}</h1>
-    <p>Uploaded {{ recording.uploaded_at }}</p>
-    <audio controls src="{{ recording.file.url }}"></audio>
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <h1 class="card-title">{{ recording.original_name }}</h1>
+            <p class="card-subtitle text-muted mb-3">Uploaded {{ recording.uploaded_at }}</p>
+            <audio controls class="w-100" src="{{ recording.file.url }}"></audio>
+        </div>
+    </div>
     <p>
         <a href="{{ recording.file.url }}" class="btn btn-secondary">Download</a> ·
         <a href="{% url 'annotator:upload' %}" class="btn btn-secondary">Upload another</a> ·

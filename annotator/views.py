@@ -22,3 +22,7 @@ def upload(request):
 def recording_detail(request, pk):
     recording = get_object_or_404(Recording, pk=pk)
     return render(request, "annotator/recording_detail.html", {"recording": recording})
+
+def recording_list(request):
+    recordings = Recording.objects.all()
+    return render(request, "annotator/recording_list.html", {"recordings": recordings})

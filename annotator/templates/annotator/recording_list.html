@@ -1,0 +1,22 @@
+{%extends "base.html" %}
+{% block content %}
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <h1 class="card-title">Recordings</h1>
+            <p class="card-subtitle text-muted mb-3">Uploaded recordings</p>
+            <ul class="list-group">
+                {% for recording in recordings %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <a href="{% url 'annotator:recording_detail' recording.id %}">{{ recording.original_name }}</a>
+                        <span class="badge bg-secondary rounded-pill">{{ recording.uploaded_at }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item">No recordings uploaded yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    <p>
+        <a href="{% url 'annotator:upload' %}" class="btn btn-secondary">Upload a new recording</a>
+    </p>
+{% endblock %}

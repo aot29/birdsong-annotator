@@ -1,7 +1,15 @@
 {%extends "base.html" %}
 {% block content %}
-<h1>Birdsong Annotator</h1>
-    <p>Upload an audio recording to detect bird species and annotate them on the spectrogram.</p>
-    <p><a href="{% url 'annotator:upload' %}" class="btn btn-primary">Upload an audio recording</a></p>
+    <div class="card shadow mb-4">
+        <div class="card-header">
+            <h1>Birdsong Annotator</h1>
+        </div>
+        <div class="card-body">
+            <p>A web app that detects bird species in uploaded audio recordings 
+                using BirdNET and annotates them directly on an interactive spectrogram.
+            </p>
+            <p align="center"><a href="{% url 'annotator:upload' %}" class="btn btn-primary">Upload an audio recording</a></p>
+        </div>
+    </div>
 {% endblock %}
 
