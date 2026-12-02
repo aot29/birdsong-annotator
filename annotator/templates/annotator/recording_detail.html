@@ -4,11 +4,33 @@
         <div class="card-body">
             <h1 class="card-title">{{ recording.original_name }}</h1>
             <p class="card-subtitle text-muted mb-3">Uploaded {{ recording.uploaded_at }}</p>
-            <audio controls class="w-100" src="{{ recording.file.url }}"></audio>
+            <div id="spectrogram" class="mb-2"></div>
+            <div id="waveform" class="rounded" style="background-color: #dee2e6; cursor: pointer;"></div>
+            <div class="text-center">
+                <button id="playPause" class="btn btn-success mt-3">Play</button>
+            </div>
         </div>
     </div>
     <p>
         <a href="{{ recording.file.url }}" class="btn btn-secondary">Download</a> ·
         <a href="{% url 'annotator:upload' %}" class="btn btn-secondary">Upload another</a> ·
     </p>
+<script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+<script src="https://unpkg.com/wavesurfer.js@7/dist/plugins/spectrogram.min.js"></script>
+<script>
+    const wavesurfer = WaveSurfer.create({
+        container: '#waveform',
+        url: '{{ recording.file.url|escapejs }}',
+        height: 64,
+        plugins: [WaveSurfer.Spectrogram.create({
+            container: '#spectrogram',
+            labels: true,
+            height: 190
+        })]
+    });
+    const playPauseBtn = document.getElementById('playPause');
+    playPauseBtn.addEventListener('click', () => wavesurfer.playPause());
+    wavesurfer.on('play', () => { playPauseBtn.textContent = 'Pause'; });
+    wavesurfer.on('pause', () => { playPauseBtn.textContent = 'Play'; });
+</script>
 {% endblock %}
