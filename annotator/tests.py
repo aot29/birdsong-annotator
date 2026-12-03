@@ -18,6 +18,12 @@ class UploadViewTests(TestCase):
         shutil.rmtree(TEST_MEDIA_ROOT, ignore_errors=True)
 
     def _upload(self, name, content=b"RIFF fake audio data"):
+        """POST a file to the upload view and return the response.
+
+        The file is synthesized in memory as a SimpleUploadedFile (fake RIFF
+        bytes, not real audio) and sent through the test client; on a valid
+        upload Django stores it under TEST_MEDIA_ROOT/recordings/.
+        """
         return self.client.post(
             reverse("annotator:upload"),
             {"file": SimpleUploadedFile(name, content, content_type="audio/wav")},
@@ -57,3 +63,32 @@ class UploadViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "WaveSurfer.create")
         self.assertContains(response, recording.file.url)
+
+    def test_recording_detail_shows_tags(self):
+        self._upload("song.wav")
+        recording = Recording.objects.get(original_name="song.wav")
+        Recording.objects.filter(pk=recording.pk).update(
+            tags={"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}
+        )
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[recording.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Title")
+        self.assertContains(response, "Dawn Chorus")
+        self.assertContains(response, "Lead Artist/Performer/Soloist/Group")
+        self.assertContains(response, "Blackbird")
+
+    def test_recording_detail_shows_file_info(self):
+        self._upload("song.wav")
+        recording = Recording.objects.get(original_name="song.wav")
+        Recording.objects.filter(pk=recording.pk).update(
+            duration=1.5, sample_rate=44100, channels=2, bitrate=1411200
+        )
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[recording.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "1.50 s")
+        self.assertContains(response, "44100 Hz")
+        self.assertContains(response, "1411200 bps")
