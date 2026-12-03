@@ -1,0 +1,23 @@
+            <div id="spectrogram" class="mb-2"></div>
+            <div id="waveform" class="rounded" style="background-color: #dee2e6; cursor: pointer;"></div>
+            <div class="text-center">
+                <button id="playPause" class="btn btn-success mt-3">Play</button>
+            </div>
+            <script src="https://unpkg.com/wavesurfer.js@7/dist/wavesurfer.min.js"></script>
+            <script src="https://unpkg.com/wavesurfer.js@7/dist/plugins/spectrogram.min.js"></script>
+            <script>
+                const wavesurfer = WaveSurfer.create({
+                    container: '#waveform',
+                    url: '{{ recording.file.url|escapejs }}',
+                    height: 64,
+                    plugins: [WaveSurfer.Spectrogram.create({
+                        container: '#spectrogram',
+                        labels: true,
+                        height: 190
+                    })]
+                });
+                const playPauseBtn = document.getElementById('playPause');
+                playPauseBtn.addEventListener('click', () => wavesurfer.playPause());
+                wavesurfer.on('play', () => { playPauseBtn.textContent = 'Pause'; });
+                wavesurfer.on('pause', () => { playPauseBtn.textContent = 'Play'; });
+            </script>

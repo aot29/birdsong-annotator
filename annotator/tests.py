@@ -55,5 +55,5 @@ class UploadViewTests(TestCase):
             reverse("annotator:recording_detail", args=[recording.pk])
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "<audio")
+        self.assertContains(response, "WaveSurfer.create")
         self.assertContains(response, recording.file.url)
