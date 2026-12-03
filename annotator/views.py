@@ -24,5 +24,12 @@ def recording_detail(request, pk):
     return render(request, "annotator/recording_detail.html", {"recording": recording})
 
 def recording_list(request):
+    if request.method == "POST" and "delete_selected" in request.POST:
+        selected = Recording.objects.filter(
+            pk__in=request.POST.getlist("selected")
+        )
+        for recording in selected:
+            recording.delete()
+        return redirect("annotator:recording_list")
     recordings = Recording.objects.all()
     return render(request, "annotator/recording_list.html", {"recordings": recordings})

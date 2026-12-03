@@ -92,3 +92,16 @@ class UploadViewTests(TestCase):
         self.assertContains(response, "1.50 s")
         self.assertContains(response, "44100 Hz")
         self.assertContains(response, "1411200 bps")
+
+    def test_delete_selected(self):
+        self._upload("a.wav")
+        self._upload("b.wav")
+        keep = Recording.objects.get(original_name="a.wav")
+        drop = Recording.objects.get(original_name="b.wav")
+        response = self.client.post(
+            reverse("annotator:recording_list"),
+            {"delete_selected": "", "selected": [str(drop.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Recording.objects.filter(pk=keep.pk).exists())
+        self.assertFalse(Recording.objects.filter(pk=drop.pk).exists())

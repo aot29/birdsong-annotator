@@ -1,11 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
-    <h1>Upload an audio recording</h1>
-    <p>Allowed formats: WAV, FLAC, MP3, OGG.</p>
-    <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
-        {{ form.non_field_errors }}
-        {{ form.as_p }}
-        <button type="submit" class="btn btn-primary">Upload</button>
-    </form>
+    <div class="card shadow mb-4">
+        <div class="card-header">
+            <h1>Upload an audio recording</h1>
+        </div>
+        <div class="card-body">
+            <p>Allowed formats: WAV, FLAC, MP3, OGG.</p>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {{ form.as_p }}
+                <p align="center"><button type="submit" class="btn btn-primary">Upload</button></p>
+            </form>
+        </div>    
+    </div>
 {% endblock %}

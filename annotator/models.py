@@ -36,6 +36,11 @@ class Recording(models.Model):
             type(self).objects.filter(pk=self.pk).update(**metadata)
             self._metadata_read = True
 
+    def delete(self, *args, **kwargs):
+        if self.file:
+            self.file.delete(save=False)
+        super().delete(*args, **kwargs)
+
     @property
     def tag_rows(self):
         """Tags as (label, value) pairs with human-readable ID3 names."""
