@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-    <div class="card shadow mb-4">
+    <div class="card shadow mb-4 w-50 mx-auto">
         <div class="card-header">
             <h1>Upload an audio recording</h1>
         </div>
-        <div class="card-body">
+        <div class="card-body mx-auto">
             <p>Allowed formats: WAV, FLAC, MP3, OGG.</p>
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}

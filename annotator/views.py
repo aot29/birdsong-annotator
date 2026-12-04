@@ -1,3 +1,4 @@
+from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import RecordingForm
@@ -8,6 +9,7 @@ def index(request):
     return render(request, "annotator/index.html")
 
 
+@login_required
 def upload(request):
     if request.method == "POST":
         form = RecordingForm(request.POST, request.FILES)
@@ -19,10 +21,13 @@ def upload(request):
     return render(request, "annotator/upload.html", {"form": form})
 
 
+@login_required
 def recording_detail(request, pk):
     recording = get_object_or_404(Recording, pk=pk)
     return render(request, "annotator/recording_detail.html", {"recording": recording})
 
+
+@login_required
 def recording_list(request):
     if request.method == "POST" and "delete_selected" in request.POST:
         selected = Recording.objects.filter(

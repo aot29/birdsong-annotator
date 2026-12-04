@@ -1,10 +1,12 @@
 import shutil
 import tempfile
 
+from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from .apps import GROUP_NAME
 from .models import Recording
 
 TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="birdsong-test-media-")
@@ -105,3 +107,14 @@ class UploadViewTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Recording.objects.filter(pk=keep.pk).exists())
         self.assertFalse(Recording.objects.filter(pk=drop.pk).exists())
+
+
+class DefaultGroupTests(TestCase):
+    def test_default_group_exists_after_migrate(self):
+        self.assertTrue(Group.objects.filter(name=GROUP_NAME).exists())
+
+    def test_default_group_is_idempotent(self):
+        from .apps import create_default_group
+
+        create_default_group(sender=None)
+        self.assertEqual(Group.objects.filter(name=GROUP_NAME).count(), 1)
