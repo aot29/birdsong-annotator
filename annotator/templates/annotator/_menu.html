@@ -1,20 +1,22 @@
-        {% if user.is_authenticated %}
-          <form method="post" action="{% url 'logout' %}" class="ms-auto me-2">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
-          </form>
-        {% else %}
-          <a href="{% url 'login' %}" class="btn btn-outline-light btn-sm ms-auto me-2">Log in</a>
-        {% endif %}
-        <div class="dropdown">
-          <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-              <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/>
-            </svg>
-          </button>
-          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
-            <li><a class="dropdown-item" href="{% url 'annotator:index' %}">Home</a></li>
-            <li><a class="dropdown-item" href="{% url 'annotator:upload' %}">Upload</a></li>
-            <li><a class="dropdown-item" href="{% url 'annotator:recording_list' %}">Recordings</a></li>
-          </ul>
+        <div class="d-flex align-items-center ms-auto">
+          {% if user.is_authenticated %}
+            <form method="post" action="{% url 'logout' %}" class="me-2 d-flex" style="margin-top: 1em;">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-light">Log out</button>
+            </form>
+          {% else %}
+            <a href="{% url 'login' %}" class="btn btn-outline-light me-2">Log in</a>
+          {% endif %}
+          <div class="dropdown d-flex">
+            <button class="btn btn-secondary dropdown-toggle" type="button" id="dropdownMenuButton" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Menu">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                <path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"/>
+              </svg>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton">
+              <li><a class="dropdown-item" href="{% url 'annotator:index' %}">Home</a></li>
+              <li><a class="dropdown-item" href="{% url 'annotator:upload' %}">Upload</a></li>
+              <li><a class="dropdown-item" href="{% url 'annotator:recording_list' %}">Recordings</a></li>
+            </ul>
+          </div>
         </div>
