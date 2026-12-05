@@ -11,6 +11,9 @@
                         <li class="list-group-item d-flex justify-content-between align-items-center">
                             <input type="checkbox" class="form-check-input me-2" name="selected" value="{{ recording.id }}" aria-label="Select {{ recording.original_name }}">
                             <a href="{% url 'annotator:recording_detail' recording.id %}" class="flex-grow-1">{{ recording.original_name }}</a>
+                            {% if user.is_superuser %}
+                                <span class="text-muted small me-3">Uploaded by {{ recording.owner.username }}</span>
+                            {% endif %}
                             <span class="text-muted small">{{ recording.uploaded_at }}</span>
                         </li>
                     {% empty %}

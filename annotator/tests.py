@@ -3,7 +3,7 @@ import tempfile
 
 from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from .apps import GROUP_NAME
@@ -17,6 +17,7 @@ class UploadViewTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -101,6 +102,23 @@ class UploadViewTests(TestCase):
         self.assertContains(response, "1.50 s")
         self.assertContains(response, "44100 Hz")
         self.assertContains(response, "1411200 bps")
+
+    def test_users_only_see_own_recordings(self):
+        other = User.objects.create_user("other", password="test-pass-123")
+        other.groups.add(Group.objects.get(name=GROUP_NAME))
+        self._upload("mine.wav")
+        other_client = Client()
+        other_client.force_login(other)
+        other_client.post(
+            reverse("annotator:upload"),
+            {"file": SimpleUploadedFile("theirs.wav", b"RIFF fake audio data", content_type="audio/wav")},
+        )
+        response = self.client.get(reverse("annotator:recording_list"))
+        self.assertContains(response, "mine.wav")
+        self.assertNotContains(response, "theirs.wav")
+        theirs = Recording.objects.get(original_name="theirs.wav")
+        response = self.client.get(reverse("annotator:recording_detail", args=[theirs.pk]))
+        self.assertEqual(response.status_code, 404)
 
     def test_delete_selected(self):
         self._upload("a.wav")

@@ -1,5 +1,6 @@
 import os
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -19,6 +20,9 @@ class Recording(models.Model):
     file = models.FileField(
         upload_to="recordings/", validators=[validate_audio_extension]
     )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recordings"
+    )
     original_name = models.CharField(max_length=255, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
     duration = models.FloatField(null=True, blank=True)
@@ -26,6 +30,11 @@ class Recording(models.Model):
     channels = models.IntegerField(null=True, blank=True)
     bitrate = models.IntegerField(null=True, blank=True)
     tags = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        permissions = [
+            ("view_own_recordings", "Can only view own recordings"),
+        ]
 
     def save(self, *args, **kwargs):
         if not self.original_name:

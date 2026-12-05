@@ -1,5 +1,6 @@
         <div class="d-flex align-items-center ms-auto">
           {% if user.is_authenticated %}
+            <span class="navbar-text me-2">{{ user.username }}</span>
             <form method="post" action="{% url 'logout' %}" class="me-2 d-flex" style="margin-top: 1em;">
               {% csrf_token %}
               <button type="submit" class="btn btn-outline-light">Log out</button>

@@ -6,10 +6,18 @@ GROUP_NAME = "Annotators"
 
 
 def create_default_group(sender, **kwargs):
-    """Ensure the authenticated user group exists after every migrate."""
-    from django.contrib.auth.models import Group
+    """Ensure the authenticated user group exists after every migrate.
 
-    Group.objects.get_or_create(name=GROUP_NAME)
+    The group gets the custom permission that restricts members to their
+    own uploaded recordings.
+    """
+    from django.contrib.auth.models import Group, Permission
+
+    group, _ = Group.objects.get_or_create(name=GROUP_NAME)
+    permission = Permission.objects.get(
+        content_type__app_label="annotator", codename="view_own_recordings"
+    )
+    group.permissions.add(permission)
 
 
 class AnnotatorConfig(AppConfig):

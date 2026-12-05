@@ -11,7 +11,7 @@
             <div class="card shadow mb-4">
                 <div class="card-body">
                     <h1 class="card-title h5">{{ recording.original_name }}</h1>
-                    <p class="card-subtitle text-muted mb-3">Uploaded {{ recording.uploaded_at }}</p>
+                    <p class="card-subtitle text-muted mb-3">Uploaded {{ recording.uploaded_at }} by {{ recording.owner.username }}</p>
                     {% include 'annotator/_player.html' %}
                 </div>
             </div>
