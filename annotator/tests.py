@@ -1,7 +1,7 @@
 import shutil
 import tempfile
 
-from django.contrib.auth.models import Group
+from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -14,6 +14,13 @@ TEST_MEDIA_ROOT = tempfile.mkdtemp(prefix="birdsong-test-media-")
 
 @override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
 class UploadViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
