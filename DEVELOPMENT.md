@@ -26,3 +26,11 @@ Recording registered with a simple list display.
 
 __Tests__:
 Tests in annotator/tests.py using a temp MEDIA_ROOT: upload page renders, all four extensions accepted, .txt rejected with an error message and nothing saved, empty POST rejected, detail page shows the wavesurfer player and file URL.
+
+## Users and groups
+
+__Default group — Annotators (annotator/apps.py)__:
+A group named "Annotators" (`GROUP_NAME`) is created automatically: `create_default_group()` is connected to the `post_migrate` signal in `AnnotatorConfig.ready()`, so it runs on every `migrate` via `Group.objects.get_or_create(name=GROUP_NAME)` (idempotent — safe to run repeatedly).
+
+__Creating users__:
+Users are not created by the app itself. An admin creates them through the Django admin interface at /admin/ (Users → Add user) and assigns them to the "Annotators" group there. Regular login happens at /accounts/login/; the upload, recording detail and recording list views are protected with `@login_required`.
