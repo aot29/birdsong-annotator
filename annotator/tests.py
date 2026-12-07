@@ -365,3 +365,80 @@ class RecordingTagsEditTests(TestCase):
         self.assertNotContains(response, "<option")
         self.assertContains(response, 'id="tag-choices"')
         self.assertContains(response, "Old Title")
+
+
+class SaveAudioMetadataTests(TestCase):
+    def test_returns_false_for_missing_file(self):
+        from .audio_metadata import save_audio_metadata
+
+        self.assertFalse(save_audio_metadata("/nonexistent/file.wav", {"TIT2": "x"}))
+
+    def test_returns_false_for_unparseable_file(self):
+        import os
+
+        from .audio_metadata import save_audio_metadata
+
+        path = os.path.join(TEST_MEDIA_ROOT, "fake.wav")
+        with open(path, "wb") as fh:
+            fh.write(b"RIFF fake audio data")
+        self.assertFalse(save_audio_metadata(path, {"TIT2": "x"}))
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class RecordingTagsEditFileSyncTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def test_save_response_reports_file_write(self):
+        self.client.force_login(self.user)
+        recording = Recording.objects.create(
+            file="recordings/song.wav", owner=self.user, original_name="song.wav"
+        )
+        url = reverse("annotator:recording_tags_edit", args=[recording.pk])
+        response = self.client.post(
+            url,
+            json.dumps({"tags": {"TIT2": "Dawn Chorus"}}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("file_saved", data)
+        # fake wav cannot be parsed by mutagen, so the file write fails
+        # gracefully while the DB update still succeeds
+        self.assertFalse(data["file_saved"])
+        recording.refresh_from_db()
+        self.assertEqual(recording.tags, {"TIT2": "Dawn Chorus"})
+
+
+class SaveAudioMetadataRoundTripTests(TestCase):
+    def _make_wav(self, name="real.wav"):
+        import os
+        import wave
+
+        path = os.path.join(TEST_MEDIA_ROOT, name)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes(b"\x00\x00" * 800)
+        return path
+
+    def test_tags_written_to_and_read_from_file(self):
+        from .audio_metadata import read_audio_metadata, save_audio_metadata
+
+        path = self._make_wav()
+        self.assertTrue(save_audio_metadata(path, {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}))
+        self.assertEqual(
+            read_audio_metadata(path)["tags"],
+            {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"},
+        )
+
+    def test_second_save_replaces_tags(self):
+        from .audio_metadata import read_audio_metadata, save_audio_metadata
+
+        path = self._make_wav("real2.wav")
+        save_audio_metadata(path, {"TIT2": "Old", "TPE1": "A"})
+        self.assertTrue(save_audio_metadata(path, {"TIT2": "New"}))
+        self.assertEqual(read_audio_metadata(path)["tags"], {"TIT2": "New"})

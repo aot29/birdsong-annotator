@@ -1,4 +1,5 @@
 from mutagen import File as MutagenFile
+from mutagen.id3 import ID3, TXXX
 from mutagen.id3 import Frames as ID3_FRAMES
 from mutagen.id3 import Frames_2_2 as ID3_FRAMES_2_2
 
@@ -69,3 +70,46 @@ def read_audio_metadata(path):
         tags[str(key)] = _fix_mojibake(str(value).replace("\x00", ", "))
     metadata["tags"] = tags
     return metadata
+
+
+def save_audio_metadata(path, tags):
+    """Write tags (a dict of frame codes to values) into the audio file.
+
+    Replaces the file's existing tags with the given dict. Returns True
+    on success, False if the file cannot be parsed or saved.
+    """
+    try:
+        audio = MutagenFile(path)
+        if audio is None:
+            return False
+        if audio.tags is None:
+            try:
+                audio.add_tags()
+            except Exception:
+                return False
+        if isinstance(audio.tags, ID3):
+            # ID3 (e.g. MP3, ID3-in-WAVE): remove frames not in the new
+            # tags, then write each entry as a proper frame object
+            for key in list(audio.tags.keys()):
+                if key not in tags:
+                    del audio.tags[key]
+            for key, value in tags.items():
+                frame_cls = ID3_FRAMES.get(key) or ID3_FRAMES_2_2.get(key)
+                try:
+                    frame = (
+                        frame_cls(encoding=3, text=[str(value)])
+                        if frame_cls is not None
+                        else TXXX(encoding=3, desc=key, text=[str(value)])
+                    )
+                except TypeError:
+                    frame = TXXX(encoding=3, desc=key, text=[str(value)])
+                audio.tags[key] = frame
+        else:
+            # Vorbis comments (FLAC/OGG) and similar dict-style tags
+            audio.tags.clear()
+            for key, value in tags.items():
+                audio.tags[key] = str(value)
+        audio.save()
+        return True
+    except Exception:
+        return False
