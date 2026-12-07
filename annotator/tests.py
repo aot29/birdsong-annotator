@@ -324,6 +324,7 @@ class RecordingTagsEditTests(TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertIn(["Title", "Dawn Chorus"], data["tag_rows"])
+        self.assertIn(["TIT2", "Title", "Dawn Chorus"], data["tag_items"])
         self.assertIn(
             ["Lead Artist/Performer/Soloist/Group", "Blackbird"], data["tag_rows"]
         )

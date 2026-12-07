@@ -111,8 +111,14 @@ def recording_tags_edit(request, pk):
         return JsonResponse({"error": "'tags' must be a JSON object"}, status=400)
     Recording.objects.filter(pk=recording.pk).update(tags=tags)
     file_saved = bool(recording.file) and save_audio_metadata(recording.file.path, tags)
-    rows = [(tag_label(key), value) for key, value in tags.items()]
-    return JsonResponse({"tag_rows": rows, "file_saved": file_saved})
+    items = [(key, tag_label(key), value) for key, value in tags.items()]
+    return JsonResponse(
+        {
+            "tag_rows": [[label, value] for _, label, value in items],
+            "tag_items": items,
+            "file_saved": file_saved,
+        }
+    )
 
 
 @login_required

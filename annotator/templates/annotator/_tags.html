@@ -100,6 +100,44 @@
                             body.append(tr);
                         }
                     };
+                    const rebuildEditors = (items) => {
+                        input.value = JSON.stringify(
+                            Object.fromEntries(items.map(([k, , v]) => [k, v])), null, 2
+                        );
+                        const rows = document.getElementById('formRows');
+                        rows.innerHTML = '';
+                        for (const [key, label, value] of items) {
+                            const row = document.createElement('div');
+                            row.className = 'row g-2 mb-2 tag-row';
+                            const keyCol = document.createElement('div');
+                            keyCol.className = 'col-4';
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.className = 'tag-key';
+                            hidden.value = key;
+                            const text = document.createElement('span');
+                            text.className = 'form-control-plaintext font-monospace small';
+                            text.textContent = key + ' - ' + label;
+                            keyCol.append(hidden, text);
+                            const valueCol = document.createElement('div');
+                            valueCol.className = 'col-6';
+                            const valueInput = document.createElement('input');
+                            valueInput.className = 'form-control form-control-sm tag-value';
+                            valueInput.setAttribute('aria-label', 'Tag value');
+                            valueInput.value = value;
+                            valueCol.append(valueInput);
+                            const btnCol = document.createElement('div');
+                            btnCol.className = 'col-2';
+                            const removeBtn = document.createElement('button');
+                            removeBtn.type = 'button';
+                            removeBtn.className = 'btn btn-sm btn-outline-danger remove-row';
+                            removeBtn.setAttribute('aria-label', 'Remove tag');
+                            removeBtn.textContent = 'Remove';
+                            btnCol.append(removeBtn);
+                            row.append(keyCol, valueCol, btnCol);
+                            rows.append(row);
+                        }
+                    };
                     const saveTags = async (form, errorEl, tags) => {
                         const resp = await fetch(form.action, {
                             method: 'POST',
@@ -115,6 +153,7 @@
                             return;
                         }
                         renderRows(data.tag_rows);
+                        rebuildEditors(data.tag_items);
                         backToView();
                     };
                     document.getElementById('editTags').addEventListener('click', () => openEditor(jsonEdit));
