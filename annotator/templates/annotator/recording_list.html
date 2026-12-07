@@ -4,22 +4,34 @@
         <div class="card-body">
             <h1 class="card-title">Recordings</h1>
             <p class="card-subtitle text-muted mb-3">Uploaded recordings</p>
-            <form method="post" action="{% url 'annotator:recording_list' %}">
+            <form method="post" action="{% url 'annotator:recording_list' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}">
                 {% csrf_token %}
-                <ul class="list-group">
-                    {% for recording in recordings %}
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <input type="checkbox" class="form-check-input me-2" name="selected" value="{{ recording.id }}" aria-label="Select {{ recording.original_name }}">
-                            <a href="{% url 'annotator:recording_detail' recording.id %}" class="flex-grow-1">{{ recording.original_name }}</a>
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th style="width: 2rem;"></th>
+                            <th>{% include "annotator/_sort_th.html" with link=sort_links.name %}</th>
                             {% if user.is_superuser %}
-                                <span class="text-muted small me-3">Uploaded by {{ recording.owner.username }}</span>
+                                <th>{% include "annotator/_sort_th.html" with link=sort_links.user %}</th>
                             {% endif %}
-                            <span class="text-muted small">{{ recording.uploaded_at }}</span>
-                        </li>
-                    {% empty %}
-                        <li class="list-group-item">No recordings uploaded yet.</li>
-                    {% endfor %}
-                </ul>
+                            <th>{% include "annotator/_sort_th.html" with link=sort_links.date %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for recording in recordings %}
+                            <tr>
+                                <td><input type="checkbox" class="form-check-input" name="selected" value="{{ recording.id }}" aria-label="Select {{ recording.original_name }}"></td>
+                                <td><a href="{% url 'annotator:recording_detail' recording.id %}">{{ recording.original_name }}</a></td>
+                                {% if user.is_superuser %}
+                                    <td class="text-muted small">{{ recording.owner.username }}</td>
+                                {% endif %}
+                                <td class="text-muted small text-nowrap">{{ recording.uploaded_at | date:"d M Y" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="{% if user.is_superuser %}4{% else %}3{% endif %}">No recordings uploaded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
                 <p class="mt-3 mb-0">
                     <button type="submit" name="delete_selected" class="btn btn-danger">Delete selected</button>
                     <a href="{% url 'annotator:upload' %}" class="btn btn-secondary">Upload a new recording</a>

@@ -1,8 +1,19 @@
 from django.contrib.auth.decorators import login_required
+from django.db.models import F
+from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 
 from .forms import RecordingForm
 from .models import Recording
+
+SORT_FIELDS = {
+    "name": "Name",
+    "date": "Date",
+    "user": "User",
+}
+DEFAULT_SORT = "date"
+DEFAULT_ORDER = "desc"
 
 
 def _visible_recordings(user):
@@ -14,6 +25,44 @@ def _visible_recordings(user):
     if user.is_superuser:
         return Recording.objects.all()
     return Recording.objects.filter(owner=user)
+
+
+def _sorted_recordings(user, sort_key, order):
+    """Visible recordings ordered by a whitelisted sort key.
+
+    Only superusers may sort by owner username; anyone else asking for
+    the "user" sort gets the default instead.
+    """
+    if sort_key not in SORT_FIELDS or (sort_key == "user" and not user.is_superuser):
+        sort_key, order = DEFAULT_SORT, DEFAULT_ORDER
+    if order not in ("asc", "desc"):
+        order = DEFAULT_ORDER
+    if sort_key == "name":
+        ordering = Lower("original_name")
+    elif sort_key == "date":
+        ordering = F("uploaded_at")
+    else:
+        ordering = F("owner__username")
+    if order == "desc":
+        ordering = ordering.desc()
+    return _visible_recordings(user).order_by(ordering), sort_key, order
+
+
+def _sort_links(sort_key, order, is_superuser):
+    """Table header links keyed by column; clicking the active column
+    toggles direction, clicking another column sorts ascending."""
+    base = reverse("annotator:recording_list")
+    links = {}
+    for key, label in SORT_FIELDS.items():
+        if key == "user" and not is_superuser:
+            continue
+        next_order = "desc" if (key == sort_key and order == "asc") else "asc"
+        links[key] = {
+            "label": label,
+            "url": f"{base}?sort={key}&order={next_order}",
+            "active": key == sort_key,
+        }
+    return links
 
 
 def index(request):
@@ -48,6 +97,20 @@ def recording_list(request):
         )
         for recording in selected:
             recording.delete()
-        return redirect("annotator:recording_list")
-    recordings = _visible_recordings(request.user)
-    return render(request, "annotator/recording_list.html", {"recordings": recordings})
+        query = request.GET.urlencode()
+        url = reverse("annotator:recording_list")
+        return redirect(f"{url}?{query}" if query else url)
+    recordings, sort_key, order = _sorted_recordings(
+        request.user,
+        request.GET.get("sort", DEFAULT_SORT),
+        request.GET.get("order", DEFAULT_ORDER),
+    )
+    return render(
+        request,
+        "annotator/recording_list.html",
+        {
+            "recordings": recordings,
+            "sort_links": _sort_links(sort_key, order, request.user.is_superuser),
+            "sort_order": order,
+        },
+    )

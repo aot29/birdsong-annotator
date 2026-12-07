@@ -143,3 +143,153 @@ class DefaultGroupTests(TestCase):
 
         create_default_group(sender=None)
         self.assertEqual(Group.objects.filter(name=GROUP_NAME).count(), 1)
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class RecordingListSortTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+        cls.superuser = User.objects.create_superuser(
+            "admin", email="admin@example.com", password="test-pass-123"
+        )
+        cls.other = User.objects.create_user("other", password="test-pass-123")
+        cls.other.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def setUp(self):
+        from django.utils import timezone
+
+        base = timezone.now()
+        Recording.objects.bulk_create(
+            [
+                Recording(
+                    file="recordings/zeta.wav",
+                    owner=self.other,
+                    original_name="zeta.wav",
+                    uploaded_at=base - timezone.timedelta(days=2),
+                ),
+                Recording(
+                    file="recordings/Alpha.wav",
+                    owner=self.user,
+                    original_name="Alpha.wav",
+                    uploaded_at=base - timezone.timedelta(days=1),
+                ),
+                Recording(
+                    file="recordings/mike.wav",
+                    owner=self.user,
+                    original_name="mike.wav",
+                    uploaded_at=base,
+                ),
+            ]
+        )
+
+    def _names(self, response):
+        return [r.original_name for r in response.context["recordings"]]
+
+    def test_default_sort_is_date_descending(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(reverse("annotator:recording_list"))
+        self.assertEqual(
+            self._names(response), ["mike.wav", "Alpha.wav", "zeta.wav"]
+        )
+
+    def test_sort_by_name_case_insensitive(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("annotator:recording_list"), {"sort": "name", "order": "asc"}
+        )
+        self.assertEqual(
+            self._names(response), ["Alpha.wav", "mike.wav", "zeta.wav"]
+        )
+        response = self.client.get(
+            reverse("annotator:recording_list"), {"sort": "name", "order": "desc"}
+        )
+        self.assertEqual(
+            self._names(response), ["zeta.wav", "mike.wav", "Alpha.wav"]
+        )
+
+    def test_sort_by_date_ascending(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("annotator:recording_list"), {"sort": "date", "order": "asc"}
+        )
+        self.assertEqual(
+            self._names(response), ["zeta.wav", "Alpha.wav", "mike.wav"]
+        )
+
+    def test_sort_by_user_superuser_only(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("annotator:recording_list"), {"sort": "user", "order": "asc"}
+        )
+        names = self._names(response)
+        # "other" sorts before "tester"; the two "tester" rows tie
+        self.assertEqual(names[0], "zeta.wav")
+        self.assertEqual(sorted(names[1:]), ["Alpha.wav", "mike.wav"])
+        self.assertContains(response, "sort=user")
+
+        self.client.force_login(self.user)
+        response = self.client.get(
+            reverse("annotator:recording_list"), {"sort": "user", "order": "asc"}
+        )
+        # falls back to the default date-descending sort
+        self.assertEqual(
+            self._names(response), ["mike.wav", "Alpha.wav"]
+        )
+        self.assertNotIn("user", response.context["sort_links"])
+
+    def test_invalid_sort_falls_back_to_default(self):
+        self.client.force_login(self.superuser)
+        response = self.client.get(
+            reverse("annotator:recording_list"),
+            {"sort": "file__path;DROP", "order": "sideways"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self._names(response), ["mike.wav", "Alpha.wav", "zeta.wav"]
+        )
+
+    def test_sort_preserved_after_delete(self):
+        self.client.force_login(self.superuser)
+        drop = Recording.objects.get(original_name="mike.wav")
+        response = self.client.post(
+            reverse("annotator:recording_list") + "?sort=name&order=asc",
+            {"delete_selected": "", "selected": [str(drop.pk)]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response["Location"], "/recordings/?sort=name&order=asc"
+        )
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class FileNameXssTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_malicious_file_name_is_escaped(self):
+        payload = "<img src=x onerror=alert(1)>.wav"
+        self.client.post(
+            reverse("annotator:upload"),
+            {
+                "file": SimpleUploadedFile(
+                    payload, b"RIFF fake audio data", content_type="audio/wav"
+                )
+            },
+        )
+        recording = Recording.objects.get()
+        list_response = self.client.get(reverse("annotator:recording_list"))
+        detail_response = self.client.get(
+            reverse("annotator:recording_detail", args=[recording.pk])
+        )
+        for response in (list_response, detail_response):
+            self.assertNotContains(response, payload)
+        self.assertContains(
+            list_response, "&lt;img src=x onerror=alert(1)&gt;.wav"
+        )
