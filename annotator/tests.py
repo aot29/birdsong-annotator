@@ -319,15 +319,13 @@ class RecordingTagsEditTests(TestCase):
         body = raw if raw is not None else json.dumps(payload)
         return self.client.post(self.url, body, content_type="application/json")
 
-    def test_post_updates_tags_and_returns_rows(self):
+    def test_post_updates_tags_and_returns_card_html(self):
         response = self._post({"tags": {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}})
         self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn(["Title", "Dawn Chorus"], data["tag_rows"])
-        self.assertIn(["TIT2", "Title", "Dawn Chorus"], data["tag_items"])
-        self.assertIn(
-            ["Lead Artist/Performer/Soloist/Group", "Blackbird"], data["tag_rows"]
-        )
+        self.assertIn("text/html", response["Content-Type"])
+        self.assertContains(response, "Dawn Chorus")
+        self.assertContains(response, "Blackbird")
+        self.assertContains(response, 'id="tagsCard"')
         self.recording.refresh_from_db()
         self.assertEqual(
             self.recording.tags, {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}
@@ -357,10 +355,9 @@ class RecordingTagsEditTests(TestCase):
         response = self.client.get(
             reverse("annotator:recording_detail", args=[self.recording.pk])
         )
-        self.assertContains(response, 'id="editTags"')
-        self.assertContains(response, 'id="tagsEdit"')
         self.assertContains(response, 'id="editTagsForm"')
         self.assertContains(response, 'id="tagsFormEdit"')
+        self.assertNotContains(response, 'id="tagsEdit"')
         self.assertContains(response, '<input type="hidden" class="tag-key" value="TIT2">')
         self.assertContains(response, "TIT2 - Title")
         self.assertNotContains(response, "<option")
@@ -404,11 +401,9 @@ class RecordingTagsEditFileSyncTests(TestCase):
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn("file_saved", data)
         # fake wav cannot be parsed by mutagen, so the file write fails
         # gracefully while the DB update still succeeds
-        self.assertFalse(data["file_saved"])
+        self.assertEqual(response["X-File-Saved"], "0")
         recording.refresh_from_db()
         self.assertEqual(recording.tags, {"TIT2": "Dawn Chorus"})
 

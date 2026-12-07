@@ -7,7 +7,7 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
-from .audio_metadata import save_audio_metadata, tag_label
+from .audio_metadata import save_audio_metadata
 from .forms import RecordingForm
 from .models import Recording
 
@@ -111,14 +111,12 @@ def recording_tags_edit(request, pk):
         return JsonResponse({"error": "'tags' must be a JSON object"}, status=400)
     Recording.objects.filter(pk=recording.pk).update(tags=tags)
     file_saved = bool(recording.file) and save_audio_metadata(recording.file.path, tags)
-    items = [(key, tag_label(key), value) for key, value in tags.items()]
-    return JsonResponse(
-        {
-            "tag_rows": [[label, value] for _, label, value in items],
-            "tag_items": items,
-            "file_saved": file_saved,
-        }
-    )
+    recording.refresh_from_db()
+    from .templatetags.recording_tags import recording_tags
+
+    response = render(request, "annotator/_tags_card.html", recording_tags(recording))
+    response["X-File-Saved"] = "1" if file_saved else "0"
+    return response
 
 
 @login_required

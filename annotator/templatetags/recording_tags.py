@@ -1,5 +1,3 @@
-import json
-
 from django import template
 
 from ..audio_metadata import ID3_TAG_LABELS, tag_label
@@ -17,7 +15,6 @@ def recording_tags(recording):
     return {
         "recording": recording,
         "tag_rows": rows,
-        "tags_json": json.dumps(tags, indent=2, ensure_ascii=False),
         "tags_items": [(key, tag_label(key), value) for key, value in tags.items()],
         "tag_choices": list(choices.items()),
     }
