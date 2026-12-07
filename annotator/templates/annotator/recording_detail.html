@@ -4,11 +4,7 @@
         .tag-label { max-width: 8em; overflow-wrap: break-word; }
     </style>
     <div class="row">
-        <div class="col-md-4">
-            {% load recording_tags %}
-            {% recording_tags recording %}
-        </div>
-        <div class="col-md-8">
+        <div class="col-md-12">
             <div class="card shadow mb-4">
                 <div class="card-body">
                     <h1 class="card-title h5">{{ recording.original_name }}</h1>
@@ -16,10 +12,12 @@
                     {% include 'annotator/_player.html' %}
                 </div>
             </div>
-            <p>
-                <a href="{{ recording.file.url }}" class="btn btn-secondary">Download</a>
-                <a href="{% url 'annotator:upload' %}" class="btn btn-secondary">Upload another</a>
-            </p>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6">
+        {% load recording_tags %}
+        {% recording_tags recording %}
         </div>
     </div>
 {% endblock %}
