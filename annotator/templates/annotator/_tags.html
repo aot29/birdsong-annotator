@@ -1,23 +1,24 @@
             {% include "annotator/_file_info.html" %}
-            {% include "annotator/_tags_card.html" %}
+            <div id="tagCards">
+                {% include "annotator/_tags_section.html" %}
+            </div>
             {{ tag_choices|json_script:"tag-choices" }}
+            {{ dwc_choices|json_script:"dwc-choices" }}
             <script>
-                // In-place tag editor. All handlers are delegated on document
-                // so they keep working after #tagsCard is swapped for fresh
-                // server-rendered HTML after each save.
+                // In-place tag editors (File Tags card and Darwin Core card).
+                // All handlers are delegated on document so they keep working
+                // after #tagCards is swapped for fresh server-rendered HTML
+                // after each save.
                 (function () {
-                    // [code, label] pairs for the "Add tag" pulldown, embedded
+                    // [code, label] pairs for the "Add tag" pulldowns, embedded
                     // by json_script so tag data can't break out of the script.
                     const choices = JSON.parse(document.getElementById('tag-choices').textContent);
+                    const dwcChoices = JSON.parse(document.getElementById('dwc-choices').textContent);
                     const show = (el) => el.classList.remove('d-none');
                     const hide = (el) => el.classList.add('d-none');
-                    const showError = (msg) => {
-                        const el = document.getElementById('formError');
-                        if (el) { el.textContent = msg; show(el); }
-                    };
-                    // Appends a blank tag row: pulldown for the key, text input
-                    // for the value, remove button.
-                    const addRow = () => {
+                    // Appends a blank tag row to the given container: pulldown
+                    // for the key, text input for the value, remove button.
+                    const addRow = (rowsId, opts) => {
                         const row = document.createElement('div');
                         row.className = 'row g-2 mb-2 tag-row';
                         const keyCol = document.createElement('div');
@@ -25,7 +26,7 @@
                         const keySelect = document.createElement('select');
                         keySelect.className = 'form-select form-select-sm font-monospace tag-key';
                         keySelect.setAttribute('aria-label', 'Tag key');
-                        for (const [code, label] of choices) {
+                        for (const [code, label] of opts) {
                             const opt = document.createElement('option');
                             opt.value = code;
                             opt.textContent = code + ' - ' + label;
@@ -48,11 +49,12 @@
                         removeBtn.textContent = 'Remove';
                         btnCol.append(removeBtn);
                         row.append(keyCol, valueCol, btnCol);
-                        document.getElementById('formRows').append(row);
+                        document.getElementById(rowsId).append(row);
                     };
-                    // One delegated click handler: toggle view/edit, add row,
-                    // remove row.
+                    // One delegated click handler per concern: toggle each
+                    // card between view/edit, add a row, remove a row.
                     document.addEventListener('click', (e) => {
+                        const card = e.target.closest('.card');
                         if (e.target.closest('#editTagsForm')) {
                             hide(document.getElementById('tagsView'));
                             show(document.getElementById('tagsFormEdit'));
@@ -60,21 +62,33 @@
                         } else if (e.target.closest('#cancelForm')) {
                             hide(document.getElementById('tagsFormEdit'));
                             show(document.getElementById('tagsView'));
+                        } else if (e.target.closest('#editDwcForm')) {
+                            hide(document.getElementById('dwcView'));
+                            show(document.getElementById('dwcFormEdit'));
+                            hide(document.getElementById('dwcError'));
+                        } else if (e.target.closest('#cancelDwcForm')) {
+                            hide(document.getElementById('dwcFormEdit'));
+                            show(document.getElementById('dwcView'));
                         } else if (e.target.closest('#addTagRow')) {
-                            addRow();
+                            addRow('formRows', choices);
+                        } else if (e.target.closest('#addDwcRow')) {
+                            addRow('dwcFormRows', dwcChoices);
                         } else if (e.target.closest('.remove-row')) {
                             e.target.closest('.tag-row').remove();
                         }
                     });
-                    // Save: collect the rows into a {key: value} object and POST
-                    // it as JSON. On success the server returns the re-rendered
-                    // tags card, which replaces #tagsCard wholesale (no page
-                    // reload). On error the JSON error message is shown inline.
+                    // Save: collect the card's rows into a {key: value} object
+                    // and POST it as JSON with the card's scope ("dwc:" for
+                    // the Darwin Core card, so only dwc: keys are replaced).
+                    // On success the server returns the re-rendered section,
+                    // which replaces #tagCards wholesale (no page reload).
+                    // On error the JSON error message is shown inline.
                     document.addEventListener('submit', async (e) => {
-                        const form = e.target.closest('#tagsFieldsForm');
+                        const form = e.target.closest('#tagsFieldsForm, #dwcFieldsForm');
                         if (!form) return;
                         e.preventDefault();
-                        hide(document.getElementById('formError'));
+                        const errorEl = form.querySelector('.form-error');
+                        hide(errorEl);
                         const tags = {};
                         for (const row of form.querySelectorAll('.tag-row')) {
                             const key = row.querySelector('.tag-key').value.trim();
@@ -86,14 +100,14 @@
                                 'Content-Type': 'application/json',
                                 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value
                             },
-                            body: JSON.stringify({ tags: tags })
+                            body: JSON.stringify({ tags: tags, scope: form.dataset.scope || '' })
                         });
                         if (!resp.ok) {
                             const data = await resp.json().catch(() => ({}));
-                            showError(data.error || 'Save failed');
+                            if (errorEl) { errorEl.textContent = data.error || 'Save failed'; show(errorEl); }
                             return;
                         }
-                        document.getElementById('tagsCard').outerHTML = await resp.text();
+                        document.getElementById('tagCards').outerHTML = await resp.text();
                     });
                 })();
             </script>

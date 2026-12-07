@@ -104,17 +104,30 @@ def recording_tags_edit(request, pk):
     if request.method != "POST":
         return JsonResponse({"error": "POST required"}, status=405)
     try:
-        tags = json.loads(request.body.decode("utf-8") or "{}").get("tags")
+        payload = json.loads(request.body.decode("utf-8") or "{}")
+        tags = payload.get("tags")
+        scope = payload.get("scope") or ""
     except (json.JSONDecodeError, AttributeError):
         return JsonResponse({"error": "Invalid JSON body"}, status=400)
     if not isinstance(tags, dict):
         return JsonResponse({"error": "'tags' must be a JSON object"}, status=400)
+    if scope == "dwc:":
+        # Darwin Core card: replace only dwc: keys, keep the rest
+        merged = {k: v for k, v in (recording.tags or {}).items() if not k.startswith("dwc:")}
+        merged.update(tags)
+        tags = merged
+    elif scope == "":
+        # File Tags card: replace everything except dwc: keys (those are
+        # managed by the Darwin Core card and are not in this form)
+        merged = {k: v for k, v in (recording.tags or {}).items() if k.startswith("dwc:")}
+        merged.update(tags)
+        tags = merged
     Recording.objects.filter(pk=recording.pk).update(tags=tags)
     file_saved = bool(recording.file) and save_audio_metadata(recording.file.path, tags)
     recording.refresh_from_db()
     from .templatetags.recording_tags import recording_tags
 
-    response = render(request, "annotator/_tags_card.html", recording_tags(recording))
+    response = render(request, "annotator/_tags_section.html", recording_tags(recording))
     response["X-File-Saved"] = "1" if file_saved else "0"
     return response
 

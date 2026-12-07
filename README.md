@@ -2,7 +2,7 @@
 
 ![Tests](https://github.com/aot29/birdsong-annotator/actions/workflows/tests.yml/badge.svg)
 
-A web app that detects bird species in uploaded audio recordings using BirdNET and annotates them directly on an interactive spectrogram.
+A web app for managing bird song recordings: upload audio files (WAV, FLAC, MP3, OGG), play them on an interactive waveform/spectrogram, and view and edit their metadata tags (ID3 and Darwin Core) in place — changes are saved to the database and written back into the audio file. Recordings are listed in a sortable table (by name, date, and uploader for admins).
 
 ## Installing locally
 

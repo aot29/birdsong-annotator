@@ -16,7 +16,7 @@ __Detail page layout (recording_detail.html)__:
 Two Bootstrap columns. Left: a "File info" card (duration, sample rate, channels, bitrate; `—` when null) and a "Tags" card. Right: the player card and download/upload links. 
 
 __Displaying tags__:
-Raw tag keys stay in the `tags` JSONField; labels are derived at display time. `annotator/audio_metadata.py` builds `ID3_TAG_LABELS` (176 codes) from mutagen's own frame docstrings (`mutagen.id3.Frames` / `Frames_2_2`), and `tag_label(key)` maps a key (suffixes like `::eng` stripped) to its label, falling back to the raw key for non-ID3/unknown tags. `Recording.tag_rows` returns (label, value) pairs; the template iterates `recording.tag_rows`. Tag values are flattened (lists / `\x00` separators joined with `", "`) and repaired for latin-1/UTF-8 mojibake via `_fix_mojibake()` at extraction time.
+Raw tag keys stay in the `tags` JSONField; labels are derived at display time. `annotator/audio_metadata.py` builds `ID3_TAG_LABELS` (176 codes) from mutagen's own frame docstrings (`mutagen.id3.Frames` / `Frames_2_2`), and `tag_label(key)` maps a key (suffixes like `::eng` stripped) to its label, checking `DARWIN_CORE_TAGS` first and falling back to the raw key for unknown tags. The `recording_tags` inclusion tag returns `(label, value)` rows (`tag_rows`) plus the raw items; the templates iterate those. Tag values are flattened (lists / `\x00` separators joined with `", "`) and repaired for latin-1/UTF-8 mojibake via `_fix_mojibake()` at extraction time.
 
 __Media__: 
 dev media serving wired in birdsong/urls.py (static() under DEBUG); files land in media/recordings/, which your .gitignore already excludes.
@@ -34,3 +34,16 @@ A group named "Annotators" (`GROUP_NAME`) is created automatically: `create_defa
 
 __Creating users__:
 Users are not created by the app itself. An admin creates them through the Django admin interface at /admin/ (Users → Add user) and assigns them to the "Annotators" group there. Regular login happens at /accounts/login/; the upload, recording detail and recording list views are protected with `@login_required`.
+
+## Tag editing
+
+__Detail page cards__: `recording_detail.html` renders `{% recording_tags recording %}` (annotator/templatetags/recording_tags.py), an inclusion tag rendering `_tags.html`: a "File info" card (`_file_info.html`), a "File Tags" card (`_tags_card.html`, ID3 tags only) and a "Darwin Core" card (`_dwc_card.html`, `dwc:` tags only). `_tags_section.html` wraps both tag cards and is also what the save endpoint re-renders.
+
+__Editing__: each card has a pencil button toggling between a read-only table and a form (existing keys shown as `CODE - label` text with a hidden input; "Add ID3 tag" / "Add Darwin Core tag" appends a row whose key is a pulldown of `ID3_TAG_LABELS` / `DARWIN_CORE_TAGS`). Saving POSTs JSON `{tags, scope}` via fetch to POST /recordings/<pk>/tags/edit/ (`recording_tags_edit` in views.py); `scope="dwc:"` replaces only dwc: keys, `scope=""` everything except dwc:, so the two cards never clobber each other. On success the response is the re-rendered `_tags_section.html`, swapped into `#tagCards` by the delegated JS in `_tags.html` (no page reload); errors return JSON 400 shown inline.
+
+__Labels & Darwin Core__: `DARWIN_CORE_TAGS` in audio_metadata.py maps 13 dwc: terms to labels. DwC terms have no standard ID3 frame, so they are written as TXXX frames (`desc` = the dwc: term; eyeD3 shows them as `UserTextFrame: [Description: dwc:...]`); `read_audio_metadata` strips the `TXXX:` prefix on read. FLAC/OGG Vorbis comments take the key directly.
+
+__Writing to the file__: `save_audio_metadata(path, tags)` in audio_metadata.py writes the full tag dict with mutagen (ID3v2.4, plus ID3v1 fallback): known codes become proper frame objects, unknown codes fall back to TXXX. Called best-effort from the endpoint after the DB update; result reported in the `X-File-Saved` response header. DB `tags` stays the source of truth for the UI.
+
+## Icons
+__Icons__: `annotator/templatetags/icons.py` provides `{% icon "name" %}` (Bootstrap Icons path data) used by `_tags_card.html`, `_dwc_card.html`, `_menu.html`, `_player.html`.

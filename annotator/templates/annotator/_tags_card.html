@@ -2,7 +2,7 @@
             <div class="card mb-4" id="tagsCard">
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h2 class="card-title h5 mb-0">File Tags</h2>
+                        <h2 class="card-title h5 mb-0">ID3 Tags</h2>
                         <button type="button" id="editTagsForm" class="btn btn-sm btn-outline-secondary" aria-label="Edit tags" title="Edit tags">
                             {% icon "pencil" %}
                         </button>
@@ -22,9 +22,9 @@
                         </table>
                     </div>
                     <div id="tagsFormEdit" class="d-none">
-                        <form id="tagsFieldsForm" action="{% url 'annotator:recording_tags_edit' recording.pk %}">
+                        <form id="tagsFieldsForm" data-scope="" action="{% url 'annotator:recording_tags_edit' recording.pk %}">
                             {% csrf_token %}
-                            <div id="formRows">
+                            <div id="formRows" class="tag-rows">
                                 {% for key, label, value in tags_items %}
                                 <div class="row g-2 mb-2 tag-row">
                                     <div class="col-4">
@@ -40,8 +40,8 @@
                                 </div>
                                 {% endfor %}
                             </div>
-                            <button type="button" id="addTagRow" class="btn btn-sm btn-outline-secondary mb-2">Add tag</button>
-                            <div id="formError" class="text-danger small mb-2 d-none"></div>
+                            <button type="button" id="addTagRow" class="btn btn-sm btn-outline-secondary mb-2">Add ID3 tag</button>
+                            <div id="formError" class="form-error text-danger small mb-2 d-none"></div>
                             <div>
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                 <button type="button" id="cancelForm" class="btn btn-sm btn-secondary">Cancel</button>

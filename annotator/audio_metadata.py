@@ -17,10 +17,31 @@ def _build_id3_labels():
 
 ID3_TAG_LABELS = _build_id3_labels()
 
+# Darwin Core terms (https://dwc.tdwg.org/terms/) have no standard ID3 frame,
+# so they are stored as TXXX "user defined text" frames whose description is
+# the dwc: term itself (Vorbis comments in FLAC/OGG take the key directly).
+DARWIN_CORE_TAGS = {
+    "dwc:scientificName": "Scientific name",
+    "dwc:vernacularName": "Common name",
+    "dwc:genus": "Genus",
+    "dwc:specificEpithet": "Specific epithet",
+    "dwc:recordedBy": "Recorded by",
+    "dwc:eventDate": "Recording date",
+    "dwc:decimalLatitude": "Latitude",
+    "dwc:decimalLongitude": "Longitude",
+    "dwc:locality": "Locality",
+    "dwc:country": "Country",
+    "dwc:habitat": "Habitat",
+    "dwc:basisOfRecord": "Basis of record",
+    "dwc:occurrenceID": "Occurrence ID",
+}
+
 
 def tag_label(key):
     """Return a human-readable label for a tag key, falling back to the key."""
     base = key.split("::", 1)[0]
+    if base in DARWIN_CORE_TAGS:
+        return DARWIN_CORE_TAGS[base]
     return ID3_TAG_LABELS.get(base, key)
 
 
@@ -65,9 +86,14 @@ def read_audio_metadata(path):
     tags = {}
     raw_tags = getattr(audio, "tags", None) or {}
     for key, value in raw_tags.items():
+        key = str(key)
+        if key.startswith("TXXX:"):
+            # mutagen reports user-defined frames as "TXXX:<desc>"; store
+            # the description (e.g. "dwc:scientificName") as the plain key
+            key = key[len("TXXX:"):]
         if isinstance(value, (list, tuple)):
             value = ", ".join(str(v) for v in value)
-        tags[str(key)] = _fix_mojibake(str(value).replace("\x00", ", "))
+        tags[key] = _fix_mojibake(str(value).replace("\x00", ", "))
     metadata["tags"] = tags
     return metadata
 

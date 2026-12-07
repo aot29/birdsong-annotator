@@ -438,3 +438,118 @@ class SaveAudioMetadataRoundTripTests(TestCase):
         save_audio_metadata(path, {"TIT2": "Old", "TPE1": "A"})
         self.assertTrue(save_audio_metadata(path, {"TIT2": "New"}))
         self.assertEqual(read_audio_metadata(path)["tags"], {"TIT2": "New"})
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class DarwinCoreCardTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.recording = Recording.objects.create(
+            file="recordings/song.wav", owner=self.user, original_name="song.wav"
+        )
+        Recording.objects.filter(pk=self.recording.pk).update(
+            tags={"TIT2": "Dawn Chorus", "dwc:scientificName": "Turdus merula"}
+        )
+
+    def test_detail_page_shows_dwc_card(self):
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[self.recording.pk])
+        )
+        self.assertContains(response, 'id="dwcCard"')
+        self.assertContains(response, "Darwin Core")
+        self.assertContains(response, "Scientific name")
+        self.assertContains(response, "Turdus merula")
+        # dwc tags must not leak into the File Tags card's rows
+        from .templatetags.recording_tags import recording_tags
+
+        self.recording.refresh_from_db()
+        context = recording_tags(self.recording)
+        self.assertEqual(context["tag_rows"], [("Title", "Dawn Chorus")])
+        self.assertEqual(
+            context["dwc_items"], [("dwc:scientificName", "Scientific name", "Turdus merula")]
+        )
+
+    def test_pulldown_includes_dwc_terms(self):
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[self.recording.pk])
+        )
+        self.assertContains(response, "dwc:scientificName")
+
+    def test_dwc_tag_survives_file_roundtrip_as_txxx(self):
+        import os
+        import wave
+
+        from .audio_metadata import read_audio_metadata, save_audio_metadata
+
+        path = os.path.join(TEST_MEDIA_ROOT, "dwc.wav")
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes(b"\x00\x00" * 800)
+        self.assertTrue(
+            save_audio_metadata(path, {"dwc:scientificName": "Turdus merula"})
+        )
+        # read back through the TXXX unwrap: plain dwc: key, not TXXX:...
+        self.assertEqual(
+            read_audio_metadata(path)["tags"],
+            {"dwc:scientificName": "Turdus merula"},
+        )
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class ScopedTagSaveTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def test_dwc_scoped_save_preserves_id3_tags(self):
+        self.client.force_login(self.user)
+        recording = Recording.objects.create(
+            file="recordings/song.wav", owner=self.user, original_name="song.wav"
+        )
+        Recording.objects.filter(pk=recording.pk).update(
+            tags={"TIT2": "Dawn Chorus", "dwc:scientificName": "Turdus merula"}
+        )
+        url = reverse("annotator:recording_tags_edit", args=[recording.pk])
+        response = self.client.post(
+            url,
+            json.dumps({"tags": {"dwc:scientificName": "Turdus philomelos"}, "scope": "dwc:"}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="tagsCard"')
+        self.assertContains(response, 'id="dwcCard"')
+        recording.refresh_from_db()
+        self.assertEqual(
+            recording.tags,
+            {"TIT2": "Dawn Chorus", "dwc:scientificName": "Turdus philomelos"},
+        )
+
+    def test_file_tags_card_save_preserves_dwc_tags(self):
+        self.client.force_login(self.user)
+        recording = Recording.objects.create(
+            file="recordings/song.wav", owner=self.user, original_name="song.wav"
+        )
+        Recording.objects.filter(pk=recording.pk).update(
+            tags={"TIT2": "Dawn Chorus", "dwc:scientificName": "Turdus merula"}
+        )
+        url = reverse("annotator:recording_tags_edit", args=[recording.pk])
+        # File Tags card submits scope="" with only non-dwc rows
+        response = self.client.post(
+            url,
+            json.dumps({"tags": {"TIT2": "New Title"}, "scope": ""}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        recording.refresh_from_db()
+        self.assertEqual(
+            recording.tags,
+            {"TIT2": "New Title", "dwc:scientificName": "Turdus merula"},
+        )

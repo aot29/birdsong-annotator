@@ -1,0 +1,49 @@
+{% load icons %}
+            <div class="card mb-4" id="dwcCard">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="card-title h5 mb-0">Darwin Core</h2>
+                        <button type="button" id="editDwcForm" class="btn btn-sm btn-outline-secondary" aria-label="Edit Darwin Core tags" title="Edit Darwin Core tags">
+                            {% icon "pencil" %}
+                        </button>
+                    </div>
+                    <div id="dwcView">
+                        <table class="table table-sm small mb-0">
+                            <tbody id="dwcBody">
+                                {% for key, label, value in dwc_items %}
+                                <tr><td class="tag-label">{{ label }}</td><td>{{ value }}</td></tr>
+                                {% empty %}
+                                <tr><td class="text-muted">No Darwin Core tags</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="dwcFormEdit" class="d-none">
+                        <form id="dwcFieldsForm" data-scope="dwc:" action="{% url 'annotator:recording_tags_edit' recording.pk %}">
+                            {% csrf_token %}
+                            <div id="dwcFormRows" class="tag-rows">
+                                {% for key, label, value in dwc_items %}
+                                <div class="row g-2 mb-2 tag-row">
+                                    <div class="col-4">
+                                        <input type="hidden" class="tag-key" value="{{ key }}">
+                                        <span class="form-control-plaintext font-monospace small">{{ key }} - {{ label }}</span>
+                                    </div>
+                                    <div class="col-6"><input class="form-control form-control-sm tag-value" value="{{ value }}" placeholder="Value" aria-label="Tag value"></div>
+                                    <div class="col-2">
+                                        <button type="button" class="btn btn-sm btn-outline-danger remove-row" aria-label="Remove tag" title="Remove tag">
+                                            {% icon "trash" %}
+                                        </button>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <button type="button" id="addDwcRow" class="btn btn-sm btn-outline-secondary mb-2">Add Darwin Core tag</button>
+                            <div id="dwcError" class="form-error text-danger small mb-2 d-none"></div>
+                            <div>
+                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                <button type="button" id="cancelDwcForm" class="btn btn-sm btn-secondary">Cancel</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
