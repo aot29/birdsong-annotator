@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
-from .audio_metadata import read_audio_metadata, tag_label
+from .audio_metadata import read_audio_metadata
 
 ALLOWED_AUDIO_EXTENSIONS = {".wav", ".flac", ".mp3", ".ogg"}
 
@@ -49,13 +49,6 @@ class Recording(models.Model):
         if self.file:
             self.file.delete(save=False)
         super().delete(*args, **kwargs)
-
-    @property
-    def tag_rows(self):
-        """Tags as (label, value) pairs with human-readable ID3 names."""
-        return [
-            (tag_label(key), value) for key, value in (self.tags or {}).items()
-        ]
 
     def __str__(self):
         return self.original_name
