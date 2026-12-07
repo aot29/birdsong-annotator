@@ -1,0 +1,25 @@
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h2 class="card-title h5">File info</h2>
+                    <table class="table table-sm small mb-0">
+                        <tbody>
+                            <tr>
+                                <td>Duration</td>
+                                <td>{% if recording.duration %}{{ recording.duration|floatformat:2 }} s{% else %}—{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td>Sample rate</td>
+                                <td>{% if recording.sample_rate %}{{ recording.sample_rate }} Hz{% else %}—{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td>Channels</td>
+                                <td>{% if recording.channels %}{{ recording.channels }}{% else %}—{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td>Bitrate</td>
+                                <td>{% if recording.bitrate %}{{ recording.bitrate }} bps{% else %}—{% endif %}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>

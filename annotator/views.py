@@ -1,9 +1,13 @@
+import json
+
 from django.contrib.auth.decorators import login_required
 from django.db.models import F
 from django.db.models.functions import Lower
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from .audio_metadata import tag_label
 from .forms import RecordingForm
 from .models import Recording
 
@@ -87,6 +91,27 @@ def upload(request):
 def recording_detail(request, pk):
     recording = get_object_or_404(_visible_recordings(request.user), pk=pk)
     return render(request, "annotator/recording_detail.html", {"recording": recording})
+
+
+@login_required
+def recording_tags_edit(request, pk):
+    """AJAX endpoint for editing a recording's tags in place.
+
+    Expects a JSON body {"tags": {...}}; responds with the updated
+    (label, value) rows so the page can re-render without reloading.
+    """
+    recording = get_object_or_404(_visible_recordings(request.user), pk=pk)
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+    try:
+        tags = json.loads(request.body.decode("utf-8") or "{}").get("tags")
+    except (json.JSONDecodeError, AttributeError):
+        return JsonResponse({"error": "Invalid JSON body"}, status=400)
+    if not isinstance(tags, dict):
+        return JsonResponse({"error": "'tags' must be a JSON object"}, status=400)
+    Recording.objects.filter(pk=recording.pk).update(tags=tags)
+    rows = [(tag_label(key), value) for key, value in tags.items()]
+    return JsonResponse({"tag_rows": rows})
 
 
 @login_required

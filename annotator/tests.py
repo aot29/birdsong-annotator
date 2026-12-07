@@ -1,3 +1,4 @@
+import json
 import shutil
 import tempfile
 
@@ -293,3 +294,74 @@ class FileNameXssTests(TestCase):
         self.assertContains(
             list_response, "&lt;img src=x onerror=alert(1)&gt;.wav"
         )
+
+
+@override_settings(MEDIA_ROOT=TEST_MEDIA_ROOT)
+class RecordingTagsEditTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("tester", password="test-pass-123")
+        cls.user.groups.add(Group.objects.get(name=GROUP_NAME))
+        cls.other = User.objects.create_user("other", password="test-pass-123")
+        cls.other.groups.add(Group.objects.get(name=GROUP_NAME))
+
+    def setUp(self):
+        self.client.force_login(self.user)
+        self.recording = Recording.objects.create(
+            file="recordings/song.wav", owner=self.user, original_name="song.wav"
+        )
+        Recording.objects.filter(pk=self.recording.pk).update(
+            tags={"TIT2": "Old Title"}
+        )
+        self.url = reverse("annotator:recording_tags_edit", args=[self.recording.pk])
+
+    def _post(self, payload, raw=None):
+        body = raw if raw is not None else json.dumps(payload)
+        return self.client.post(self.url, body, content_type="application/json")
+
+    def test_post_updates_tags_and_returns_rows(self):
+        response = self._post({"tags": {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn(["Title", "Dawn Chorus"], data["tag_rows"])
+        self.assertIn(
+            ["Lead Artist/Performer/Soloist/Group", "Blackbird"], data["tag_rows"]
+        )
+        self.recording.refresh_from_db()
+        self.assertEqual(
+            self.recording.tags, {"TIT2": "Dawn Chorus", "TPE1": "Blackbird"}
+        )
+
+    def test_post_invalid_json_returns_400(self):
+        response = self._post(None, raw="not json at all")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+    def test_post_non_object_tags_returns_400(self):
+        response = self._post({"tags": ["not", "a", "dict"]})
+        self.assertEqual(response.status_code, 400)
+
+    def test_get_not_allowed(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 405)
+
+    def test_other_user_cannot_edit(self):
+        self.client.force_login(self.other)
+        response = self._post({"tags": {}})
+        self.assertEqual(response.status_code, 404)
+        self.recording.refresh_from_db()
+        self.assertEqual(self.recording.tags, {"TIT2": "Old Title"})
+
+    def test_detail_page_renders_inline_edit_form(self):
+        response = self.client.get(
+            reverse("annotator:recording_detail", args=[self.recording.pk])
+        )
+        self.assertContains(response, 'id="editTags"')
+        self.assertContains(response, 'id="tagsEdit"')
+        self.assertContains(response, 'id="editTagsForm"')
+        self.assertContains(response, 'id="tagsFormEdit"')
+        self.assertContains(response, '<input type="hidden" class="tag-key" value="TIT2">')
+        self.assertContains(response, "TIT2 - Title")
+        self.assertNotContains(response, "<option")
+        self.assertContains(response, 'id="tag-choices"')
+        self.assertContains(response, "Old Title")
