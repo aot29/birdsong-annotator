@@ -133,6 +133,23 @@ def recording_tags_edit(request, pk):
 
 
 @login_required
+def recording_tags_magic(request, pk):
+    """AJAX endpoint behind the magic-wand button: start the auto-fill task.
+
+    POST only; responds with the Celery task id. In local dev the task runs
+    eagerly (CELERY_TASK_ALWAYS_EAGER), so it has already finished by the
+    time this returns.
+    """
+    recording = get_object_or_404(_visible_recordings(request.user), pk=pk)
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+    from .tasks import autofill_dwc_tags
+
+    result = autofill_dwc_tags.delay(recording.pk)
+    return JsonResponse({"task_id": result.id, "status": "started"})
+
+
+@login_required
 def recording_list(request):
     if request.method == "POST" and "delete_selected" in request.POST:
         selected = _visible_recordings(request.user).filter(

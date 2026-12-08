@@ -93,6 +93,17 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Celery. Local dev runs tasks eagerly (synchronously in the Django process,
+# no broker or worker needed). To run tasks in the background, point
+# CELERY_BROKER_URL at a real broker (e.g. redis://localhost:6379/0), set
+# CELERY_TASK_ALWAYS_EAGER=false and start `celery -A birdsong worker`.
+CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "True") == "True"
+
+# Mistral API key for the LLM auto-fill task; empty disables the magic button.
+MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
+
 try:
     from .local_settings import *  # noqa: F401,F403
 except ImportError:

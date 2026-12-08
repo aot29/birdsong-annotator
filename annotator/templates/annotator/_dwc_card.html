@@ -3,9 +3,14 @@
                 <div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <h2 class="card-title h5 mb-0">Darwin Core</h2>
-                        <button type="button" id="editDwcForm" class="btn btn-sm btn-outline-secondary" aria-label="Edit Darwin Core tags" title="Edit Darwin Core tags">
-                            {% icon "pencil" %}
-                        </button>
+                        <div>
+                            <button type="button" id="magicDwc" class="btn btn-sm btn-outline-secondary me-1" data-magic-url="{% url 'annotator:recording_tags_magic' recording.pk %}" aria-label="Auto-fill Darwin Core tags" title="{% if magic_enabled %}Auto-fill Darwin Core tags{% else %}Auto-fill unavailable: MISTRAL_API_KEY not set{% endif %}"{% if not magic_enabled %} disabled{% endif %}>
+                                {% icon "magic" %}
+                            </button>
+                            <button type="button" id="editDwcForm" class="btn btn-sm btn-outline-secondary" aria-label="Edit Darwin Core tags" title="Edit Darwin Core tags">
+                                {% icon "pencil" %}
+                            </button>
+                        </div>
                     </div>
                     <div id="dwcView">
                         <table class="table table-sm small mb-0">

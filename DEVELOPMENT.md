@@ -45,5 +45,15 @@ __Labels & Darwin Core__: `DARWIN_CORE_TAGS` in audio_metadata.py maps 13 dwc: t
 
 __Writing to the file__: `save_audio_metadata(path, tags)` in audio_metadata.py writes the full tag dict with mutagen (ID3v2.4, plus ID3v1 fallback): known codes become proper frame objects, unknown codes fall back to TXXX. Called best-effort from the endpoint after the DB update; result reported in the `X-File-Saved` response header. DB `tags` stays the source of truth for the UI.
 
+## LLM-assisted Darwin Core tagging
+
+__Task__: `autofill_dwc_tags(recording_id)` in `annotator/tasks.py` (a Celery `@shared_task`). It reads `Recording.tags`, sends the JSON to a Mistral chat model, parses the reply, merges the returned `dwc:` keys into the tags, updates the DB via `QuerySet.update()` and writes the file with `save_audio_metadata()`. The prompt template lives in `TEMPLATE` in the same file; `_extract_json()` strips markdown fences/prose around the model's JSON.
+
+__Model chain__: `langchain_core.prompts` (`SystemMessagePromptTemplate` + `ChatPromptTemplate`) piped into `langchain_mistralai.ChatMistralAI(temperature=0.5)`; both in requirements.txt. The API key comes from `MISTRAL_API_KEY` in settings (loaded from `.env`); if empty the task returns `{"updated": 0, "error": ...}` and the UI disables the button (`magic_enabled` in the `recording_tags` inclusion tag context; the button in `_dwc_card.html` renders `disabled`).
+
+__Celery__: app in `birdsong/celery.py` (`config_from_object("django.conf:settings", namespace="CELERY")`, `autodiscover_tasks()`), imported in `birdsong/__init__.py`. Settings: `CELERY_BROKER_URL`/`CELERY_RESULT_BACKEND` (default `redis://localhost:6379/0`, env-overridable) and `CELERY_TASK_ALWAYS_EAGER` (default true for local dev — tasks run synchronously in the Django process, no broker/worker needed; set it to false and run `celery -A birdsong worker` to go async).
+
+__Endpoint__: POST `/recordings/<pk>/tags/magic/` (`recording_tags_magic` in views.py, login-required + visibility-checked) calls `.delay()` and returns `{"task_id", "status"}`. The button carries `data-magic-url`; the delegated click handler in `_tags.html` POSTs with the CSRF token, reloads on success, alerts on error.
+
 ## Icons
 __Icons__: `annotator/templatetags/icons.py` provides `{% icon "name" %}` (Bootstrap Icons path data) used by `_tags_card.html`, `_dwc_card.html`, `_menu.html`, `_player.html`.

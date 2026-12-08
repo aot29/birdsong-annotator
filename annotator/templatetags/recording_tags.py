@@ -1,4 +1,5 @@
 from django import template
+from django.conf import settings
 
 from ..audio_metadata import DARWIN_CORE_TAGS, ID3_TAG_LABELS, tag_label
 
@@ -30,4 +31,6 @@ def recording_tags(recording):
         "dwc_items": dwc_items,
         # pulldown for the DwC card shows only Darwin Core terms
         "dwc_choices": list(DARWIN_CORE_TAGS.items()),
+        # magic wand runs only when a Mistral key is configured
+        "magic_enabled": bool(settings.MISTRAL_API_KEY),
     }
